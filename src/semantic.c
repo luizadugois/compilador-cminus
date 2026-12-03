@@ -2,119 +2,217 @@
  * semantic.c  -  Analisador Semantico do C-
  * ------------------------------------------------------------
  * [Pessoa C]
- * Duas passagens sobre a AST:
- *   1) construcao/insercao na tabela de simbolos (declaracoes)
- *   2) checagem de tipos e uso
- * Erros no formato:  ERRO SEMANTICO: identificador "id" - LINHA: X
+ * PASSAGEM UNICA sobre a AST (como nos exemplos seman1.y/seman2.y):
+ * ao percorrer a arvore mantemos os escopos abertos e, no mesmo
+ * momento, inserimos declaracoes, checamos uso e verificamos tipos.
+ * Isso garante que, ao checar o tipo de uma variavel local, o
+ * escopo da funcao ainda esta ativo (st_lookup a encontra).
  *
- * ESTE ARQUIVO TEM A ESTRUTURA DE PERCURSO PRONTA. As regras
- * marcadas com // TODO(C) sao as que a Pessoa C deve completar.
+ * Verifica:
+ *   - uso de identificador nao declarado;
+ *   - redeclaracao no mesmo escopo;
+ *   - incompatibilidade de tipos (operandos/atribuicao);
+ *   - existencia de main() (e main como ultima declaracao).
+ *
+ * Erro no formato exigido:
+ *     ERRO SEMANTICO: identificador "id" - LINHA: X
  * ============================================================ */
 
 #include "semantic.h"
 #include "symtab.h"
-
-/* percurso generico: aplica preProc antes e posProc depois dos filhos */
-static void traverse(TreeNode *t,
-                     void (*pre)(TreeNode *),
-                     void (*pos)(TreeNode *)) {
-    if (t != NULL) {
-        pre(t);
-        for (int i = 0; i < MAXCHILDREN; i++)
-            traverse(t->child[i], pre, pos);
-        pos(t);
-        traverse(t->sibling, pre, pos);
-    }
-}
-
-static void nada(TreeNode *t) { (void) t; }
 
 static void erroSemantico(const char *id, int lineno) {
     Error = TRUE;
     printf("ERRO SEMANTICO: identificador \"%s\" - LINHA: %d\n", id, lineno);
 }
 
-/* ---------- Passagem 1: montar tabela de simbolos ---------- */
+/* categoria de simbolo a partir do tipo de no' de declaracao */
+static SymKind kindFromDecl(DeclKind d) {
+    switch (d) {
+        case ArrVarK:
+        case ArrParamK: return S_ARRAY;
+        case FunK:      return S_FUNC;
+        case ParamK:    return S_PARAM;
+        case VarK:
+        default:        return S_VAR;
+    }
+}
 
-static void inserirNo(TreeNode *t) {
+/* ------------------------------------------------------------
+ * visita() - percurso unico.
+ * Retorna o tipo (ExpType) quando t e' uma expressao; para os
+ * demais nos o retorno e' irrelevante (devolve Integer por padrao).
+ * ------------------------------------------------------------ */
+static ExpType visita(TreeNode *t);
+
+/* percorre uma lista (no' + seus siblings) */
+static void visitaLista(TreeNode *t) {
+    for (; t != NULL; t = t->sibling)
+        visita(t);
+}
+
+static ExpType visita(TreeNode *t) {
+    if (t == NULL) return Integer;
+
     switch (t->nodekind) {
-        case DeclK:
-            switch (t->kind.decl) {
-                case VarK:
-                case ArrVarK:
-                case ParamK:
-                case ArrParamK: {
-                    SymKind sk = (t->kind.decl == ArrVarK || t->kind.decl == ArrParamK)
-                                   ? S_ARRAY
-                                   : (t->kind.decl == ParamK ? S_PARAM : S_VAR);
-                    if (st_insert(t->attr.name, t->type, sk, t->lineno) < 0)
-                        erroSemantico(t->attr.name, t->lineno); /* redeclaracao */
-                    break;
-                }
-                case FunK:
-                    if (st_insert(t->attr.name, t->type, S_FUNC, t->lineno) < 0)
-                        erroSemantico(t->attr.name, t->lineno);
-                    /* TODO(C): entrar em novo escopo para params + corpo.
-                     * Como o percurso aqui e' generico, a forma mais simples
-                     * e' tratar escopo de funcao numa funcao recursiva propria
-                     * (ver sugestao no README). */
-                    break;
-            }
-            break;
-        case ExpK:
-            if (t->kind.exp == IdK || t->kind.exp == SubscriptK) {
-                ExpType ty; SymKind sk;
-                if (!st_lookup(t->attr.name, &ty, &sk))
-                    erroSemantico(t->attr.name, t->lineno); /* nao declarada */
-                else
-                    st_addLine(t->attr.name, t->lineno);
-            }
-            break;
-        case StmtK:
-            if (t->kind.stmt == CallK) {
-                ExpType ty; SymKind sk;
-                if (!st_lookup(t->attr.name, &ty, &sk))
-                    erroSemantico(t->attr.name, t->lineno); /* funcao nao declarada */
-                else
-                    st_addLine(t->attr.name, t->lineno);
-            }
-            break;
-    }
-}
 
-/* ---------- Passagem 2: checagem de tipos ---------- */
+    /* ---------------- DECLARACOES ---------------- */
+    case DeclK:
+        switch (t->kind.decl) {
+            case VarK:
+            case ArrVarK:
+            case ParamK:
+            case ArrParamK:
+                if (st_insert(t->attr.name, t->type,
+                              kindFromDecl(t->kind.decl), t->lineno) < 0)
+                    erroSemantico(t->attr.name, t->lineno);   /* redeclaracao */
+                break;
 
-static void checarTipo(TreeNode *t) {
-    if (t->nodekind != ExpK) return;
-    switch (t->kind.exp) {
-        case OpK:
-            /* operandos devem ser int; resultado e' int */
-            // TODO(C): verificar child[0]->type e child[1]->type == Integer
-            t->type = Integer;
-            break;
-        case ConstK:
-            t->type = Integer;
-            break;
-        case IdK:
-        case SubscriptK: {
-            ExpType ty;
-            if (st_lookup(t->attr.name, &ty, NULL)) t->type = ty;
-            break;
+            case FunK:
+                /* nome da funcao no escopo atual (global) */
+                if (st_insert(t->attr.name, t->type, S_FUNC, t->lineno) < 0)
+                    erroSemantico(t->attr.name, t->lineno);
+                /* escopo proprio para params + corpo */
+                st_enterScope(t->attr.name);
+                visitaLista(t->child[0]);   /* parametros */
+                visita(t->child[1]);        /* corpo      */
+                st_leaveScope();
+                break;
         }
-        case AssignK:
-            // TODO(C): alvo e valor devem ter tipos compativeis (int)
-            t->type = Integer;
-            break;
+        return Integer;
+
+    /* ---------------- COMANDOS ---------------- */
+    case StmtK:
+        switch (t->kind.stmt) {
+            case CompoundK:
+                visitaLista(t->child[0]);   /* local-declaracoes */
+                visitaLista(t->child[1]);   /* statement-lista   */
+                break;
+
+            case IfK:
+            case WhileK:
+                visita(t->child[0]);        /* condicao */
+                visitaLista(t->child[1]);   /* corpo/entao */
+                visitaLista(t->child[2]);   /* senao (if/else) */
+                break;
+
+            case ReturnK:
+                visitaLista(t->child[0]);
+                break;
+
+            case CallK: {
+                ExpType ty; SymKind sk;
+                if (!st_lookup(t->attr.name, &ty, &sk))
+                    erroSemantico(t->attr.name, t->lineno);  /* funcao inexistente */
+                else
+                    st_addLine(t->attr.name, t->lineno);
+                visitaLista(t->child[0]);   /* argumentos */
+                return ty;                  /* tipo de retorno da funcao */
+            }
+        }
+        return Integer;
+
+    /* ---------------- EXPRESSOES ---------------- */
+    case ExpK:
+        switch (t->kind.exp) {
+
+            case ConstK:
+                t->type = Integer;
+                return Integer;
+
+            case IdK: {
+                ExpType ty; SymKind sk;
+                if (!st_lookup(t->attr.name, &ty, &sk)) {
+                    erroSemantico(t->attr.name, t->lineno);  /* nao declarada */
+                    t->type = UndefinedType;
+                } else {
+                    st_addLine(t->attr.name, t->lineno);
+                    t->type = ty;
+                }
+                return t->type;
+            }
+
+            case SubscriptK: {
+                ExpType ty; SymKind sk;
+                if (!st_lookup(t->attr.name, &ty, &sk)) {
+                    erroSemantico(t->attr.name, t->lineno);
+                } else {
+                    st_addLine(t->attr.name, t->lineno);
+                }
+                /* o indice deve ser int */
+                if (visita(t->child[0]) != Integer)
+                    erroSemantico(t->attr.name, t->lineno);
+                t->type = Integer;          /* x[i] vale um int */
+                return Integer;
+            }
+
+            case OpK: {
+                /* num no' OpK, attr guarda o operador (int), nao um nome.
+                 * Por isso a mensagem de erro usa um rotulo fixo.
+                 * Suprimimos "erro em cascata": se um operando ja e'
+                 * UndefinedType, o erro-raiz (ex.: var nao declarada) ja
+                 * foi reportado, entao nao reclamamos de novo aqui. */
+                ExpType a = visita(t->child[0]);
+                ExpType b = visita(t->child[1]);
+                if (a != UndefinedType && b != UndefinedType &&
+                    (a != Integer || b != Integer))
+                    erroSemantico("expressao", t->lineno);
+                t->type = Integer;          /* resultado sempre int */
+                return Integer;
+            }
+
+            case AssignK: {
+                /* alvo (var) e valor; suprime cascata como no OpK */
+                visita(t->child[0]);
+                ExpType val = visita(t->child[1]);
+                if (val != UndefinedType && val != Integer)
+                    erroSemantico(
+                        t->child[0] && t->child[0]->attr.name
+                            ? t->child[0]->attr.name : "=",
+                        t->lineno);
+                t->type = Integer;
+                return Integer;
+            }
+        }
+        return Integer;
+    }
+
+    return Integer;
+}
+
+/* ------------------------------------------------------------
+ * Regra minima: deve existir main() e ser a ultima declaracao.
+ * ------------------------------------------------------------ */
+static void checarMain(TreeNode *syntaxTree) {
+    TreeNode *ultima = NULL;
+    int temMain = 0;
+
+    for (TreeNode *t = syntaxTree; t != NULL; t = t->sibling) {
+        ultima = t;
+        if (t->nodekind == DeclK && t->kind.decl == FunK &&
+            t->attr.name != NULL && strcmp(t->attr.name, "main") == 0)
+            temMain = 1;
+    }
+
+    if (!temMain) {
+        Error = TRUE;
+        printf("ERRO SEMANTICO: identificador \"main\" - LINHA: 0\n");
+        return;
+    }
+    if (!(ultima && ultima->nodekind == DeclK &&
+          ultima->kind.decl == FunK && ultima->attr.name &&
+          strcmp(ultima->attr.name, "main") == 0)) {
+        Error = TRUE;
+        printf("ERRO SEMANTICO: identificador \"main\" - LINHA: %d\n",
+               ultima ? ultima->lineno : 0);
     }
 }
 
-/* ---------- API publica ---------- */
-
+/* ------------------------------------------------------------
+ * API publica
+ * ------------------------------------------------------------ */
 void analyze(TreeNode *syntaxTree) {
-    st_init();
-    traverse(syntaxTree, inserirNo, nada);  /* passagem 1 */
-    traverse(syntaxTree, nada, checarTipo); /* passagem 2 */
-
-    /* regra minima: deve existir main() */
-    // TODO(C): verificar que existe funcao 'main' e que e' a ultima declaracao
+    st_init();                 /* escopo global + input/output */
+    visitaLista(syntaxTree);   /* passagem unica: tabela + tipos */
+    checarMain(syntaxTree);    /* regra do main */
 }
