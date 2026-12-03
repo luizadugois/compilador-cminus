@@ -39,6 +39,29 @@ make test                  # roda nos exemplos de tests/
 make clean                 # limpa binarios e arquivos gerados
 ```
 
+### Observações para Windows (MinGW)
+
+No MinGW/MSYS o comando do make chama-se **`mingw32-make`** (use-o no lugar de `make`).
+
+Se o Flex/Bison estiverem instalados numa pasta **com espaço no caminho**
+(ex.: `C:\Flex Windows\...`), o Bison falha com erros do tipo
+`m4: cannot open ...` porque o espaço quebra o caminho interno. Solução:
+apontar `BISON_PKGDATADIR` para o caminho SEM espaço (nome curto 8.3). Exemplo:
+
+```powershell
+# descubra o nome curto da pasta:  cmd /c dir /x C:\
+setx BISON_PKGDATADIR "C:\FLEXWI~1\Bison\share\bison"
+# feche e reabra o terminal; depois:
+mingw32-make
+```
+
+### Nota sobre a versão do Bison
+
+A gramática foi escrita para ser compatível com **Bison 2.x** (versao comum no
+pacote Flex/Bison para Windows). Por isso usamos `%nonassoc LOWER_THAN_ELSE`
+(em vez de `%precedence`) para o *dangling else* e `/* vazio */` para regras
+vazias (em vez de `%empty`, que só existe no Bison 3.x).
+
 ## Estrutura do projeto
 
 ```

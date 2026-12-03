@@ -1,0 +1,19 @@
+# binarios
+cminus
+*.o
+*.exe
+
+# arquivos gerados por flex/bison
+src/parser.tab.c
+src/parser.tab.h
+src/lex.yy.c
+lex.yy.c
+*.tab.c
+*.tab.h
+
+# saidas geradas
+*.dot
+*.png
+
+# VSCode
+.vscode/
