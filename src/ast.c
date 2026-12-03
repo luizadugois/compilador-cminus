@@ -8,6 +8,11 @@
 
 #include "ast.h"
 
+/* linha corrente mantida pelo Flex (%option yylineno).
+ * Usamos yylineno para carimbar cada no' com a linha onde foi criado,
+ * o que alimenta as mensagens de erro e a tabela de simbolos. */
+extern int yylineno;
+
 /* ---- Construtores ---- */
 
 static TreeNode *newNode(void) {
@@ -18,7 +23,7 @@ static TreeNode *newNode(void) {
     }
     for (int i = 0; i < MAXCHILDREN; i++) t->child[i] = NULL;
     t->sibling = NULL;
-    t->lineno  = lineno;
+    t->lineno  = yylineno;
     t->type    = UndefinedType;
     t->attr.name = NULL;
     return t;
