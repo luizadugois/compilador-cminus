@@ -2,19 +2,25 @@
  * codegen.c  -  Gerador de Codigo Intermediario (3 enderecos)
  * ------------------------------------------------------------
  * [Pessoa C]
- * Linealiza a AST em quadruplas, exatamente no estilo do material
- * de apoio do professor (emit/newtemp + struct Quad).
- * Padroes a seguir (ver PDF "Geracao de Codigo Intermediario"):
- *   if   -> ifFalse t goto Lelse ... goto Lend ... Lelse: ... Lend:
- *   while-> L1: t=cond; ifFalse t goto L2; corpo; goto L1; L2:
- *   call -> param a1; ...; t = call f, n
- *   vetor-> t = i * 4 ; x[t]
+ * Linealiza a AST em quadruplas (op, arg1, arg2, res), no estilo
+ * do material de apoio do professor (emit/newtemp + struct Quad).
  *
- * ESTRUTURA PRONTA; a geracao de cada construcao esta marcada
- * com // TODO(C).
+ * Padroes seguidos (PDF "Geracao de Codigo Intermediario"):
+ *   expr op   -> (op, a, b, t)
+ *   atribui   -> (=, val, -, x)
+ *   if/else   -> (ifFalse, t, -, Lelse) ... (goto,-,-,Lend)
+ *                (label,-,-,Lelse) ... (label,-,-,Lend)
+ *   while     -> (label,-,-,L1) (ifFalse,t,-,L2) ... (goto,-,-,L1)
+ *                (label,-,-,L2)
+ *   return    -> (return, val, -, -)
+ *   call      -> (param, a1,-,-) ... (call, f, n, t)
+ *   vetor ler -> (=[],  x, idx, t)      ; t = x[idx]
+ *   vetor esc -> ([]=, val, idx, x)      ; x[idx] = val
+ *   funcao    -> (FUN,-,-,nome) ... (END,-,-,nome)
  * ============================================================ */
 
 #include "codegen.h"
+#include "parser.tab.h"   /* codigos dos operadores: PLUS, LT, EQ, ... */
 
 /* ---- lista dinamica de quadruplas (igual ao prof.) ---- */
 static Quad *quads = NULL;
@@ -54,85 +60,220 @@ char *newLabel(void) {
     return dup(buf);
 }
 
-/* ---- geracao recursiva ---- */
+/* mapeia o codigo do token do operador para sua string */
+static const char *opStr(int op) {
+    switch (op) {
+        case PLUS:  return "+";
+        case MINUS: return "-";
+        case TIMES: return "*";
+        case OVER:  return "/";
+        case LT:    return "<";
+        case LE:    return "<=";
+        case GT:    return ">";
+        case GE:    return ">=";
+        case EQ:    return "==";
+        case NE:    return "!=";
+        default:    return "?";
+    }
+}
 
-/* gera codigo para uma expressao e retorna o "lugar" (nome/temp) do resultado */
+/* converte um inteiro em string recem-alocada */
+static char *intToStr(int v) {
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%d", v);
+    return dup(buf);
+}
+
+/* ------------------------------------------------------------
+ * genExp: gera codigo para uma expressao e devolve o "lugar"
+ * (nome de variavel, constante ou temporario) onde o resultado fica.
+ * A string devolvida e' alocada e deve ser liberada por quem chama.
+ * ------------------------------------------------------------ */
 static char *genExp(TreeNode *t) {
     if (t == NULL) return dup("-");
 
     if (t->nodekind == ExpK) {
         switch (t->kind.exp) {
-            case ConstK: {
-                char buf[32];
-                snprintf(buf, sizeof(buf), "%d", t->attr.val);
-                return dup(buf);
-            }
+
+            case ConstK:
+                return intToStr(t->attr.val);
+
             case IdK:
                 return dup(t->attr.name);
+
             case OpK: {
                 char *a = genExp(t->child[0]);
                 char *b = genExp(t->child[1]);
                 char *res = newTemp();
-                /* TODO(C): mapear t->attr.op para "+","-","*","/","<","==",... */
-                emit("op", a, b, res);
+                emit(opStr(t->attr.op), a, b, res);
+                free(a); free(b);
                 return res;
             }
+
+            case SubscriptK: {
+                /* t = x[idx]  ->  (=[], x, idx, t) */
+                char *idx = genExp(t->child[0]);
+                char *res = newTemp();
+                emit("=[]", t->attr.name, idx, res);
+                free(idx);
+                return res;
+            }
+
             case AssignK: {
                 char *val = genExp(t->child[1]);
-                /* TODO(C): se alvo e' SubscriptK, gerar acesso indexado */
-                emit("=", val, "-", t->child[0]->attr.name);
-                return dup(t->child[0]->attr.name);
-            }
-            case SubscriptK: {
-                /* TODO(C): t1 = i*4 ; resultado em x[t1] */
-                return dup(t->attr.name);
+                TreeNode *alvo = t->child[0];
+                if (alvo->nodekind == ExpK && alvo->kind.exp == SubscriptK) {
+                    /* x[idx] = val  ->  ([]=, val, idx, x) */
+                    char *idx = genExp(alvo->child[0]);
+                    emit("[]=", val, idx, alvo->attr.name);
+                    free(idx);
+                } else {
+                    /* x = val  ->  (=, val, -, x) */
+                    emit("=", val, "-", alvo->attr.name);
+                }
+                return val;   /* o valor atribuido e' o resultado da expressao */
             }
         }
-    } else if (t->nodekind == StmtK && t->kind.stmt == CallK) {
-        /* TODO(C): emitir 'param' para cada argumento, depois 'call f,n' */
+    }
+
+    /* chamada de funcao usada como expressao: f(args)
+     * Seguindo o PDF (secao 2.5): primeiro avaliamos TODOS os
+     * argumentos, depois emitimos todos os (param, ...) em sequencia,
+     * e so' entao o (call, ...). Isso mantem os param juntos, logo
+     * antes do call, mesmo quando um argumento e' uma expressao. */
+    if (t->nodekind == StmtK && t->kind.stmt == CallK) {
+        int n = 0;
+        for (TreeNode *arg = t->child[0]; arg != NULL; arg = arg->sibling) n++;
+
+        /* 1) avalia cada argumento, guardando o "lugar" do resultado */
+        char **lugares = NULL;
+        if (n > 0) lugares = (char **) malloc(n * sizeof(char *));
+        int i = 0;
+        for (TreeNode *arg = t->child[0]; arg != NULL; arg = arg->sibling)
+            lugares[i++] = genExp(arg);
+
+        /* 2) emite os param na ordem dos argumentos */
+        for (i = 0; i < n; i++) {
+            emit("param", lugares[i], "-", "-");
+            free(lugares[i]);
+        }
+        free(lugares);
+
+        /* 3) chama: (call, f, n, t) */
         char *res = newTemp();
-        emit("call", t->attr.name, "0", res);
+        char *ns = intToStr(n);
+        emit("call", t->attr.name, ns, res);
+        free(ns);
         return res;
     }
+
     return dup("-");
 }
 
-/* gera codigo para comandos */
+/* ------------------------------------------------------------
+ * genStmt: gera codigo para um comando.
+ * ------------------------------------------------------------ */
+static void genStmt(TreeNode *t);
+
+static void genStmtList(TreeNode *t) {
+    for (; t != NULL; t = t->sibling)
+        genStmt(t);
+}
+
 static void genStmt(TreeNode *t) {
     if (t == NULL) return;
+
     switch (t->nodekind) {
-        case StmtK:
-            switch (t->kind.stmt) {
-                case IfK:
-                    // TODO(C): padrao ifFalse/goto com rotulos
-                    break;
-                case WhileK:
-                    // TODO(C): padrao L1/ifFalse/goto L1/L2
-                    break;
-                case ReturnK:
-                    // TODO(C): emit("return", lugar, "-", "-")
-                    break;
-                case CompoundK:
-                    generateCode(t->child[0]);
-                    generateCode(t->child[1]);
-                    break;
-                case CallK:
-                    genExp(t);
-                    break;
+
+    case StmtK:
+        switch (t->kind.stmt) {
+
+            case IfK: {
+                char *cond = genExp(t->child[0]);
+                if (t->child[2] != NULL) {
+                    /* if-else */
+                    char *Lelse = newLabel();
+                    char *Lend  = newLabel();
+                    emit("ifFalse", cond, "-", Lelse);
+                    genStmtList(t->child[1]);          /* entao */
+                    emit("goto", "-", "-", Lend);
+                    emit("label", "-", "-", Lelse);
+                    genStmtList(t->child[2]);          /* senao */
+                    emit("label", "-", "-", Lend);
+                    free(Lelse); free(Lend);
+                } else {
+                    /* if sem else */
+                    char *Lend = newLabel();
+                    emit("ifFalse", cond, "-", Lend);
+                    genStmtList(t->child[1]);
+                    emit("label", "-", "-", Lend);
+                    free(Lend);
+                }
+                free(cond);
+                break;
             }
-            break;
-        case ExpK:
-            genExp(t);
-            break;
-        case DeclK:
-            /* funcoes geram rotulo de entrada; vars entram na tabela */
-            // TODO(C): para FunK, emitir rotulo/entrada da funcao e gerar corpo
-            if (t->kind.decl == FunK)
-                generateCode(t->child[1]);
-            break;
+
+            case WhileK: {
+                char *Lini = newLabel();
+                char *Lfim = newLabel();
+                emit("label", "-", "-", Lini);
+                char *cond = genExp(t->child[0]);
+                emit("ifFalse", cond, "-", Lfim);
+                free(cond);
+                genStmtList(t->child[1]);              /* corpo */
+                emit("goto", "-", "-", Lini);
+                emit("label", "-", "-", Lfim);
+                free(Lini); free(Lfim);
+                break;
+            }
+
+            case ReturnK:
+                if (t->child[0] != NULL) {
+                    char *v = genExp(t->child[0]);
+                    emit("return", v, "-", "-");
+                    free(v);
+                } else {
+                    emit("return", "-", "-", "-");
+                }
+                break;
+
+            case CompoundK:
+                genStmtList(t->child[0]);   /* declaracoes locais (sem codigo) */
+                genStmtList(t->child[1]);   /* comandos */
+                break;
+
+            case CallK: {
+                /* chamada usada como comando (ex.: output(x);).
+                 * Reaproveita genExp e descarta o temporario do retorno. */
+                char *r = genExp(t);
+                free(r);
+                break;
+            }
+        }
+        break;
+
+    case ExpK: {
+        /* expressao usada como comando (ex.: x = ...;) */
+        char *r = genExp(t);
+        free(r);
+        break;
+    }
+
+    case DeclK:
+        if (t->kind.decl == FunK) {
+            /* rotulo de entrada e saida da funcao */
+            emit("FUN", "-", "-", t->attr.name);
+            genStmt(t->child[1]);           /* corpo (bloco composto) */
+            emit("END", "-", "-", t->attr.name);
+        }
+        /* declaracoes de variaveis nao geram codigo intermediario */
+        break;
     }
 }
 
+/* ------------------------------------------------------------
+ * API publica
+ * ------------------------------------------------------------ */
 void generateCode(TreeNode *syntaxTree) {
     for (TreeNode *t = syntaxTree; t != NULL; t = t->sibling)
         genStmt(t);
