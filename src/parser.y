@@ -42,9 +42,10 @@ void yyerror(const char *msg);
 %token ASSIGN SEMI COMMA
 %token LPAREN RPAREN LBRACK RBRACK LBRACE RBRACE
 
-/* resolve o "dangling else": casa o else com o if mais proximo */
-%precedence RPAREN
-%precedence ELSE
+/* resolve o "dangling else": casa o else com o if mais proximo.
+ * (Usamos %nonassoc em vez de %precedence para compatibilidade com Bison 2.x) */
+%nonassoc LOWER_THAN_ELSE
+%nonassoc ELSE
 
 /* tipos dos nao-terminais que produzem no' da AST */
 %type <node> programa declaracao_lista declaracao var_declaracao
@@ -165,7 +166,7 @@ local_declaracoes
                   $$ = $1;
               }
           }
-    | %empty                    { $$ = NULL; }
+    | /* vazio */            { $$ = NULL; }
     ;
 
 /* 12. statement-lista -> statement-lista statement | vazio */
@@ -179,7 +180,7 @@ statement_lista
                   $$ = $1;
               }
           }
-    | %empty                    { $$ = NULL; }
+    | /* vazio */            { $$ = NULL; }
     ;
 
 /* 13. statement -> ... */
@@ -199,7 +200,7 @@ expressao_decl
 
 /* 15. selecao-decl -> if ( exp ) stmt | if ( exp ) stmt else stmt */
 selecao_decl
-    : IF LPAREN expressao RPAREN statement
+    : IF LPAREN expressao RPAREN statement   %prec LOWER_THAN_ELSE
           {   $$ = newStmtNode(IfK);
               $$->child[0] = $3;   /* condicao */
               $$->child[1] = $5;   /* entao    */
@@ -329,7 +330,7 @@ ativacao
 /* 28. args -> arg-lista | vazio */
 args
     : arg_lista                 { $$ = $1; }
-    | %empty                    { $$ = NULL; }
+    | /* vazio */            { $$ = NULL; }
     ;
 
 /* 29. arg-lista -> arg-lista , expressao | expressao */
