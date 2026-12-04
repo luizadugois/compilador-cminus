@@ -12,7 +12,7 @@ Kenneth C. Louden), em **C**, usando **Flex** e **Bison**.
 
 ## O que o compilador faz
 
-Dado um programa `.cm` em C−, o compilador executa as fases e, ao final, imprime:
+Dado um programa `.cm` em C− (ou outro), o compilador executa as fases e, ao final, imprime:
 
 1. **Tabela de Símbolos** completa;
 2. **AST** (árvore sintática abstrata) em texto indentado e, opcionalmente, em `.dot` (Graphviz);
@@ -60,7 +60,7 @@ mingw32-make
 A gramática foi escrita para ser compatível com **Bison 2.x** (versao comum no
 pacote Flex/Bison para Windows). Por isso usamos `%nonassoc LOWER_THAN_ELSE`
 (em vez de `%precedence`) para o *dangling else* e `/* vazio */` para regras
-vazias (em vez de `%empty`, que só existe no Bison 3.x).
+vazias.
 
 ## Estrutura do projeto
 
@@ -84,43 +84,30 @@ tests/        programas C- de exemplo (gcd, sort) e casos de erro
 
 ## Divisão de tarefas
 
-> **Fase 0 (todos juntos):** revisar e aprovar os headers em `include/`.
-> Eles são a "fronteira" entre as fases. Só depois de aprovados cada um
-> trabalha em paralelo, programando contra a interface.
+> **Fase 0 (todos juntos):** elaborar e revisar `include/`.
 
-### Pessoa A — Scanner + infraestrutura
+### Luiza Dugois — Scanner + infraestrutura
 - `src/scanner.l`: tokens de C−, contagem de linha, comentários, erro léxico.
 - `src/main.c`: leitura do arquivo e orquestração das fases.
 - `Makefile` e manutenção da estrutura do repositório.
+- `Relatório`.
 
-### Pessoa B — Parser + AST
+### Pedro Henrique — Parser + AST
 - `src/parser.y`: as 29 regras da gramática BNF, precedência, *dangling else*,
   recuperação de erro sintático, ações que **constroem** a AST.
 - `src/ast.c`: construtores de nó e impressão da AST (texto + Graphviz).
 
-### Pessoa C — Tabela de Símbolos + Semântico + Código Intermediário
+### Gabriel Vaz — Tabela de Símbolos + Semântico + Código Intermediário
 - `src/symtab.c`: tabela com pilha de escopos.
 - `src/semantic.c`: variável não declarada, redeclaração, tipos, regras de
   `main`/`input`/`output`.
 - `src/codegen.c`: quádruplas (if/while/call/vetor) no padrão do material de apoio.
 
-Cada arquivo tem comentários `// TODO(A/B/C)` marcando o que falta completar.
-
 ## Notas de implementação
 
-- **Tipos de C−:** só existem `int` e `void` (sem float/bool). Não copiar
-  `T_FLOAT`/`TIPO_REAL` dos exemplos de calculadora do professor.
-- **Não é interpretador:** o compilador NÃO executa a conta; ele só constrói a
-  AST, checa a semântica e **emite** código de 3 endereços.
-- **Mensagem "esperado" no erro sintático:** para preencher o `esperado "token"`
-  com precisão, habilite as mensagens detalhadas do Bison adicionando no
-  `parser.y` a diretiva `%define parse.error verbose` (e trate a string recebida
-  em `yyerror`). Decidir em grupo o nível de detalhe.
-- **Impressão da tabela com todos os escopos:** ver a NOTA em `symtab.c`
-  (`st_leaveScope`). Para listar escopos já encerrados, guarde-os numa lista em
-  vez de liberá-los imediatamente.
+- **Tipos de C−:** só existem `int` e `void` (sem float/bool). 
 
-## Padrões de geração de código (material do professor)
+## Padrões de geração de código
 
 ```
 if   -> ifFalse t goto Lelse ; <entao> ; goto Lend ; Lelse: <senao> ; Lend:

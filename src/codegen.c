@@ -1,11 +1,9 @@
 /* ============================================================
- * codegen.c  -  Gerador de Codigo Intermediario (3 enderecos)
+ * codegen.c  -  Gerador de Codigo Intermediario (3 endereços)
  * ------------------------------------------------------------
- * [Pessoa C]
- * Linealiza a AST em quadruplas (op, arg1, arg2, res), no estilo
- * do material de apoio do professor (emit/newtemp + struct Quad).
+ * Linealiza a AST em quádruplas (op, arg1, arg2, res).
  *
- * Padroes seguidos (PDF "Geracao de Codigo Intermediario"):
+ * Cada nó da AST vira uma ou mais quádruplas, dependendo do tipo:
  *   expr op   -> (op, a, b, t)
  *   atribui   -> (=, val, -, x)
  *   if/else   -> (ifFalse, t, -, Lelse) ... (goto,-,-,Lend)
@@ -20,9 +18,9 @@
  * ============================================================ */
 
 #include "codegen.h"
-#include "parser.tab.h"   /* codigos dos operadores: PLUS, LT, EQ, ... */
+#include "parser.tab.h"   /* códigos dos operadores: PLUS, LT, EQ, ... */
 
-/* ---- lista dinamica de quadruplas (igual ao prof.) ---- */
+/* ---- lista dinamica de quádruplas */
 static Quad *quads = NULL;
 static int   quadCount = 0;
 static int   quadCap = 0;
@@ -60,7 +58,7 @@ char *newLabel(void) {
     return dup(buf);
 }
 
-/* mapeia o codigo do token do operador para sua string */
+/* mapeia o código do token do operador para sua string */
 static const char *opStr(int op) {
     switch (op) {
         case PLUS:  return "+";
@@ -77,7 +75,7 @@ static const char *opStr(int op) {
     }
 }
 
-/* converte um inteiro em string recem-alocada */
+/* converte um inteiro em string recém-alocada */
 static char *intToStr(int v) {
     char buf[32];
     snprintf(buf, sizeof(buf), "%d", v);
@@ -85,9 +83,9 @@ static char *intToStr(int v) {
 }
 
 /* ------------------------------------------------------------
- * genExp: gera codigo para uma expressao e devolve o "lugar"
- * (nome de variavel, constante ou temporario) onde o resultado fica.
- * A string devolvida e' alocada e deve ser liberada por quem chama.
+ * genExp: gera código para uma expressão e devolve o "lugar"
+ * (nome de variável, constante ou temporário) onde o resultado fica.
+ * A string devolvida é alocada e deve ser liberada por quem chama.
  * ------------------------------------------------------------ */
 static char *genExp(TreeNode *t) {
     if (t == NULL) return dup("-");
@@ -131,16 +129,16 @@ static char *genExp(TreeNode *t) {
                     /* x = val  ->  (=, val, -, x) */
                     emit("=", val, "-", alvo->attr.name);
                 }
-                return val;   /* o valor atribuido e' o resultado da expressao */
+                return val;   /* o valor atribuído é o resultado da expressão */
             }
         }
     }
 
-    /* chamada de funcao usada como expressao: f(args)
-     * Seguindo o PDF (secao 2.5): primeiro avaliamos TODOS os
-     * argumentos, depois emitimos todos os (param, ...) em sequencia,
-     * e so' entao o (call, ...). Isso mantem os param juntos, logo
-     * antes do call, mesmo quando um argumento e' uma expressao. */
+    /* chamada de função usada como expressão: f(args)
+     *primeiro avaliamos TODOS os
+     * argumentos, depois emitimos todos os (param, ...) em sequência,
+     * e só então o (call, ...). Isso mantém os parâmetros juntos, logo
+     * antes do call, mesmo quando um argumento é uma expressão. */
     if (t->nodekind == StmtK && t->kind.stmt == CallK) {
         int n = 0;
         for (TreeNode *arg = t->child[0]; arg != NULL; arg = arg->sibling) n++;
@@ -171,7 +169,7 @@ static char *genExp(TreeNode *t) {
 }
 
 /* ------------------------------------------------------------
- * genStmt: gera codigo para um comando.
+ * genStmt: gera código para um comando.
  * ------------------------------------------------------------ */
 static void genStmt(TreeNode *t);
 
@@ -195,10 +193,10 @@ static void genStmt(TreeNode *t) {
                     char *Lelse = newLabel();
                     char *Lend  = newLabel();
                     emit("ifFalse", cond, "-", Lelse);
-                    genStmtList(t->child[1]);          /* entao */
+                    genStmtList(t->child[1]);          /* ent */
                     emit("goto", "-", "-", Lend);
                     emit("label", "-", "-", Lelse);
-                    genStmtList(t->child[2]);          /* senao */
+                    genStmtList(t->child[2]);          /* senão */
                     emit("label", "-", "-", Lend);
                     free(Lelse); free(Lend);
                 } else {
@@ -238,13 +236,13 @@ static void genStmt(TreeNode *t) {
                 break;
 
             case CompoundK:
-                genStmtList(t->child[0]);   /* declaracoes locais (sem codigo) */
+                genStmtList(t->child[0]);   /* declarações locais (sem código) */
                 genStmtList(t->child[1]);   /* comandos */
                 break;
 
             case CallK: {
                 /* chamada usada como comando (ex.: output(x);).
-                 * Reaproveita genExp e descarta o temporario do retorno. */
+                 * Reaproveita genExp e descarta o temporário do retorno. */
                 char *r = genExp(t);
                 free(r);
                 break;
@@ -253,7 +251,7 @@ static void genStmt(TreeNode *t) {
         break;
 
     case ExpK: {
-        /* expressao usada como comando (ex.: x = ...;) */
+        /* expressão usada como comando (ex.: x = ...;) */
         char *r = genExp(t);
         free(r);
         break;
@@ -261,12 +259,12 @@ static void genStmt(TreeNode *t) {
 
     case DeclK:
         if (t->kind.decl == FunK) {
-            /* rotulo de entrada e saida da funcao */
+            /* rótulo de entrada e saída da função */
             emit("FUN", "-", "-", t->attr.name);
             genStmt(t->child[1]);           /* corpo (bloco composto) */
             emit("END", "-", "-", t->attr.name);
         }
-        /* declaracoes de variaveis nao geram codigo intermediario */
+        /* declarações de variáveis não geram código intermediário */
         break;
     }
 }

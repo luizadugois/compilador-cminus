@@ -10,7 +10,7 @@
 # ============================================================
 
 CC      = gcc
-CFLAGS  = -Wall -Wextra -g -Iinclude
+CFLAGS  = -std=c99 -Wall -Wextra -g -Iinclude
 BISON   = bison
 FLEX    = flex
 
@@ -35,7 +35,7 @@ $(SRC_DIR)/parser.tab.c $(SRC_DIR)/parser.tab.h: $(SRC_DIR)/parser.y
 
 # 2) Flex gera lex.yy.c (depende do header do bison p/ os tokens)
 $(SRC_DIR)/lex.yy.c: $(SRC_DIR)/scanner.l $(SRC_DIR)/parser.tab.h
-	$(FLEX) -o $(SRC_DIR)/lex.yy.c $(SRC_DIR)/scanner.l
+	$(FLEX) -t $(SRC_DIR)/scanner.l > $(SRC_DIR)/lex.yy.c
 
 # 3) Link final
 $(BIN): $(GEN) $(C_SOURCES)

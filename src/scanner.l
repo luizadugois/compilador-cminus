@@ -1,14 +1,13 @@
 /* ============================================================
  * scanner.l  -  Analisador Lexico do C-  (Flex)
  * ------------------------------------------------------------
- * [Pessoa A]
  * Reconhece: palavras-chave, ID, NUM, operadores, delimitadores
- * e comentarios de bloco e de linha (nao aninhados, podem ter varias linhas).
- * Conta linhas com yylineno. Em erro lexico aborta no formato:
+ * e comentários de bloco e de linha (n aninhados, podem ter varias linhas).
+ * Conta linhas com yylineno. Em erro léxico aborta no formato:
  *     ERRO LEXICO: "lexema" - LINHA: X
  *
  * OBS: os nomes de token (IF, ELSE, NUM, ID, ...) vem do parser.y
- *      via "parser.tab.h". Mantenha-os sincronizados com o Bison.
+ *      via "parser.tab.h".
  * ============================================================ */
 
 %option noyywrap
@@ -19,7 +18,7 @@
 #include "ast.h"
 #include "parser.tab.h"   /* gerado por: bison -d parser.y */
 
-/* yylval.name / yylval.val sao definidos pelo %union do parser.y */
+/* yylval.name / yylval.val são definidos pelo %union do parser.y */
 %}
 
 digito    [0-9]
@@ -29,20 +28,20 @@ NUM       {digito}+
 
 %%
 
-[ \t\r]+            ;                 /* espacos em branco: ignora       */
-\n                  ;                 /* yylineno ja incrementa sozinho  */
-"//"[^\n]*          ;                 /* comentario de uma linha: ignora */
-"/*"                { /* comentario: consome ate "*\/" */
+[ \t\r]+            ;                 /* espaços em branco: ignora       */
+\n                  ;                 /* yylineno já incrementa sozinho  */
+"//"[^\n]*          ;                 /* comentário de uma linha: ignora */
+"/*"                { /* comentário: consome ate "*\/" */
                         int c;
                         for (;;) {
                             c = input();
                             if (c == EOF) {
                                 printf("ERRO LEXICO: \"/*\" - LINHA: %d\n", yylineno);
-                                exit(1);               /* comentario nao fechado */
+                                exit(1);               /* comentário n fechado */
                             }
                             if (c == '*') {
                                 c = input();
-                                if (c == '/') break;    /* fim do comentario     */
+                                if (c == '/') break;    /* fim do comentário     */
                                 if (c == EOF) {
                                     printf("ERRO LEXICO: \"/*\" - LINHA: %d\n", yylineno);
                                     exit(1);
@@ -82,7 +81,7 @@ NUM       {digito}+
 "{"                 { return LBRACE; }
 "}"                 { return RBRACE; }
 
-.                   { /* qualquer outra coisa = erro lexico */
+.                   { /* qualquer outra coisa = erro léxico */
                         printf("ERRO LEXICO: \"%s\" - LINHA: %d\n", yytext, yylineno);
                         exit(1);
                     }

@@ -4,11 +4,8 @@
  * CONTRATO COMUM do compilador C-.
  * Aqui ficam os tipos "fronteira" entre as fases:
  *   - tipos de token (compartilhados com o Bison)
- *   - tipos de no' da AST (nodekind / StmtKind / ExpKind)
+ *   - tipos de nó da AST (nodekind / StmtKind / ExpKind)
  *   - tipos de dado da linguagem (int / void)
- *
- * TODO o grupo deve concordar com este arquivo ANTES de codar.
- * Mudancas aqui afetam scanner, parser, semantico e codegen.
  * ============================================================ */
 
 #ifndef GLOBALS_H
@@ -18,13 +15,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Numero maximo de filhos de um no' da AST.
- * 3 e' suficiente para C-: ex. 'if' usa (condicao, entao, senao). */
+/* Numero máximo de filhos de um nó da AST.
+ * 3 é suficiente para C-: ex. 'if' usa (condicao, entao, senao). */
 #define MAXCHILDREN 3
 
 /* ------------------------------------------------------------
- * Tipos de no' da AST (estilo Louden/TINY)
- * Um no' e' de comando (statement) ou de expressao (expression).
+ * Tipos de nó da AST
+ * Um nó é de comando (statement) ou de expressão (expression).
  * ------------------------------------------------------------ */
 typedef enum { StmtK, ExpK, DeclK } NodeKind;
 
@@ -34,36 +31,36 @@ typedef enum {
     WhileK,     /* while (cond) ...                */
     ReturnK,    /* return; | return exp;           */
     CompoundK,  /* { locais; comandos }            */
-    CallK       /* ativacao de funcao: f(args)     */
+    CallK       /* ativação de função: f(args)     */
 } StmtKind;
 
-/* Subtipos de expressao */
+/* Subtipos de expressão */
 typedef enum {
-    OpK,        /* operador binario/relacional: + - * / < <= > >= == != */
+    OpK,        /* operador binário/relacional: + - * / < <= > >= == != */
     ConstK,     /* NUM                             */
-    IdK,        /* uso de variavel simples: x      */
+    IdK,        /* uso de variável simples: x      */
     SubscriptK, /* acesso a vetor: x[exp]          */
-    AssignK     /* atribuicao: var = exp           */
+    AssignK     /* atribuição: var = exp           */
 } ExpKind;
 
-/* Subtipos de declaracao */
+/* Subtipos de declaração */
 typedef enum {
     VarK,       /* int x;                          */
     ArrVarK,    /* int x[NUM];                     */
     FunK,       /* int f(params) { ... }           */
-    ParamK,     /* parametro simples: int x        */
-    ArrParamK   /* parametro vetor:   int x[]      */
+    ParamK,     /* parâmetro simples: int x        */
+    ArrParamK   /* parâmetro vetor:   int x[]      */
 } DeclKind;
 
 /* ------------------------------------------------------------
- * Tipos de dado da linguagem C- (so existem estes!)
- * Integer e Void sao os tipos do verificador de tipos.
+ * Tipos de dado da linguagem C- (só existem estes! rs)
+ * Integer e Void são os tipos do verificador de tipos.
  * ------------------------------------------------------------ */
 typedef enum { Void, Integer, UndefinedType } ExpType;
 
 /* ------------------------------------------------------------
  * Flag global de erro. Qualquer fase que detectar erro seta
- * Error = TRUE para abortar a compilacao de forma controlada.
+ * Error = TRUE para abortar a compilação de forma controlada.
  * ------------------------------------------------------------ */
 #ifndef TRUE
 #define TRUE 1

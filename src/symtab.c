@@ -1,17 +1,16 @@
 /* ============================================================
  * symtab.c  -  Tabela de Simbolos com pilha de escopos
  * ------------------------------------------------------------
- * [Pessoa C]
- * Segue o modelo mostrado em aula (seman2.y): cada escopo guarda
+ * cada escopo guarda
  * suas variaveis numa LISTA ENCADEADA simples; os escopos formam
- * uma PILHA (escopo interno -> externo). Acrescentamos ao modelo
- * do professor: tipo (int/void), categoria (var/vetor/func/param)
- * e as linhas de uso de cada simbolo (para a impressao final).
+ * uma PILHA (escopo interno -> externo). Acrescentamos ao modelo:
+ * tipo (int/void), categoria (var/vetor/func/param)
+ * e as linhas de uso de cada simbolo (para a impressão final).
  *
- * DECISAO DE PROJETO (escopos arquivados):
- *   st_leaveScope() NAO destroi o escopo; move-o para uma lista
- *   de "arquivados". Assim a BUSCA semantica anda so' pela pilha
- *   ativa (escopo correto), mas a IMPRESSAO final mostra todos os
+ * DECISÃO DE PROJETO (escopos arquivados):
+ *   st_leaveScope() NÃO destroi o escopo; move-o para uma lista
+ *   de "arquivados". Assim a BUSCA semântica anda só pela pilha
+ *   ativa (escopo correto), mas a IMPRESSÃO final mostra todos os
  *   escopos (tabela completa, como exige o projeto).
  * ============================================================ */
 
@@ -23,19 +22,19 @@ typedef struct LineNode {
     struct LineNode *next;
 } LineNode;
 
-/* um simbolo da tabela (no' da lista encadeada do escopo) */
+/* um simbolo da tabela (nó da lista encadeada do escopo) */
 typedef struct Symbol {
     char   *name;
     ExpType type;
     SymKind kind;
     LineNode *lines;
-    struct Symbol *next;   /* proximo simbolo DO MESMO escopo */
+    struct Symbol *next;   /* próximo símbolo DO MESMO escopo */
 } Symbol;
 
-/* um escopo = lista de simbolos + ponteiro para o escopo externo */
+/* um escopo = lista de símbolos + ponteiro para o escopo externo */
 typedef struct Scope {
     char   *name;                 /* "global", "gcd", "main", ... */
-    Symbol *symbols;              /* lista encadeada de simbolos  */
+    Symbol *symbols;              /* lista encadeada de símbolos  */
     struct Scope *parent;         /* escopo imediatamente externo */
     struct Scope *archivedNext;   /* encadeia os escopos arquivados */
 } Scope;
@@ -43,11 +42,11 @@ typedef struct Scope {
 /* pilha de escopos ATIVOS (topo = escopo corrente) */
 static Scope *topScope = NULL;
 
-/* lista de escopos JA ENCERRADOS, mantida so' para a impressao final */
+/* lista de escopos JÁ ENCERRADOS, mantida só para a impressão final */
 static Scope *archived = NULL;
 
 /* ------------------------------------------------------------
- * Inicializacao: cria o escopo global e injeta input()/output(),
+ * Inicialização: cria o escopo global e injeta input()/output(),
  * que o projeto considera predefinidas no ambiente global.
  * ------------------------------------------------------------ */
 void st_init(void) {
@@ -59,7 +58,7 @@ void st_init(void) {
 }
 
 /* ------------------------------------------------------------
- * Controle de escopo (pilha) - igual enter_scope/leave_scope do prof.
+ * Controle de escopo (pilha)
  * ------------------------------------------------------------ */
 void st_enterScope(const char *scopeName) {
     Scope *s = (Scope *) calloc(1, sizeof(Scope));
@@ -71,7 +70,7 @@ void st_enterScope(const char *scopeName) {
 }
 
 /* Desempilha o escopo atual e o guarda na lista de arquivados.
- * (NAO libera a memoria: precisamos dele para a impressao final.) */
+ * (NÃO libera a memoria: precisamos dele para a impressão final.) */
 void st_leaveScope(void) {
     if (topScope == NULL) return;
     Scope *old = topScope;
@@ -95,12 +94,12 @@ static Symbol *findInScope(Scope *sc, const char *name) {
     return NULL;
 }
 
-/* So' o escopo atual (detecta redeclaracao) - igual find_var_current */
+/* Só o escopo atual (detecta redeclaração)*/
 int st_lookupCurrentScope(const char *name) {
     return findInScope(topScope, name) != NULL;
 }
 
-/* Todos os escopos ativos, do interno para o externo - igual find_var */
+/* Todos os escopos ativos, do interno para o externo */
 int st_lookup(const char *name, ExpType *outType, SymKind *outKind) {
     for (Scope *sc = topScope; sc != NULL; sc = sc->parent) {
         Symbol *s = findInScope(sc, name);
@@ -114,12 +113,12 @@ int st_lookup(const char *name, ExpType *outType, SymKind *outKind) {
 }
 
 /* ------------------------------------------------------------
- * Insercao (no inicio da lista do escopo atual) - igual declare_var
- * Retorna 0 se ok, -1 se JA existe no escopo atual (redeclaracao).
+ * Inserção (no início da lista do escopo atual) - igual declare_var
+ * Retorna 0 se ok, -1 se JÁ existe no escopo atual (redeclaração).
  * ------------------------------------------------------------ */
 int st_insert(const char *name, ExpType type, SymKind kind, int lineno) {
     if (findInScope(topScope, name) != NULL)
-        return -1;   /* redeclaracao no mesmo escopo */
+        return -1;   /* redeclaração no mesmo escopo */
 
     Symbol *s = (Symbol *) calloc(1, sizeof(Symbol));
     s->name = copyString(name);
@@ -137,7 +136,7 @@ int st_insert(const char *name, ExpType type, SymKind kind, int lineno) {
     return 0;
 }
 
-/* Acrescenta mais uma linha de uso a um simbolo ja existente.
+/* Acrescenta mais uma linha de uso a um símbolo ja existente.
  * Busca do escopo interno para o externo (onde o nome estiver visivel). */
 void st_addLine(const char *name, int lineno) {
     for (Scope *sc = topScope; sc != NULL; sc = sc->parent) {
@@ -167,7 +166,7 @@ static const char *kindStr(SymKind k) {
 }
 
 /* imprime as linhas em ordem crescente (a lista guarda do mais
- * recente ao mais antigo, entao invertemos antes de imprimir) */
+ * recente ao mais antigo, então invertemos antes de imprimir) */
 static void printLines(FILE *out, LineNode *lines) {
     int count = 0;
     for (LineNode *ln = lines; ln != NULL; ln = ln->next) count++;
@@ -181,9 +180,9 @@ static void printLines(FILE *out, LineNode *lines) {
     free(arr);
 }
 
-/* imprime os simbolos de um escopo na ordem em que foram declarados.
+/* imprime os símbolos de um escopo na ordem em que foram declarados.
  * Como inserimos na frente da lista, ela esta em ordem inversa; para
- * imprimir na ordem de declaracao, coletamos e percorremos ao contrario. */
+ * imprimir na ordem de declaração, coletamos e percorremos ao contrário. */
 static void printScope(FILE *out, Scope *sc) {
     int count = 0;
     for (Symbol *s = sc->symbols; s != NULL; s = s->next) count++;
@@ -212,11 +211,11 @@ void st_print(FILE *out) {
             "Nome", "Tipo", "Cat.", "Escopo", "Linhas");
     fprintf(out, "------------------------------------------------------\n");
 
-    /* 1) escopos ainda ativos (no fim, normalmente so' o global) */
+    /* 1) escopos ainda ativos (no fim, normalmente só o global) */
     for (Scope *sc = topScope; sc != NULL; sc = sc->parent)
         printScope(out, sc);
 
-    /* 2) escopos ja encerrados (funcoes/blocos), guardados ao sair */
+    /* 2) escopos ja encerrados (funções/blocos), guardados ao sair */
     for (Scope *sc = archived; sc != NULL; sc = sc->archivedNext)
         printScope(out, sc);
 

@@ -1,18 +1,17 @@
 /* ============================================================
  * semantic.c  -  Analisador Semantico do C-
  * ------------------------------------------------------------
- * [Pessoa C]
- * PASSAGEM UNICA sobre a AST (como nos exemplos seman1.y/seman2.y):
- * ao percorrer a arvore mantemos os escopos abertos e, no mesmo
- * momento, inserimos declaracoes, checamos uso e verificamos tipos.
+ * PASSAGEM ÚNICA sobre a AST:
+ * ao percorrer a árvore mantemos os escopos abertos e, no mesmo
+ * momento, inserimos declarações, checamos uso e verificamos tipos.
  * Isso garante que, ao checar o tipo de uma variavel local, o
- * escopo da funcao ainda esta ativo (st_lookup a encontra).
+ * escopo da função ainda esta ativo (st_lookup a encontra).
  *
  * Verifica:
- *   - uso de identificador nao declarado;
- *   - redeclaracao no mesmo escopo;
- *   - incompatibilidade de tipos (operandos/atribuicao);
- *   - existencia de main() (e main como ultima declaracao).
+ *   - uso de identificador não declarado;
+ *   - redeclaração no mesmo escopo;
+ *   - incompatibilidade de tipos (operandos/atribuição);
+ *   - existência de main() (e main como última declaração).
  *
  * Erro no formato exigido:
  *     ERRO SEMANTICO: identificador "id" - LINHA: X
@@ -26,7 +25,7 @@ static void erroSemantico(const char *id, int lineno) {
     printf("ERRO SEMANTICO: identificador \"%s\" - LINHA: %d\n", id, lineno);
 }
 
-/* categoria de simbolo a partir do tipo de no' de declaracao */
+/* categoria de símbolo a partir do tipo de nó de declaração */
 static SymKind kindFromDecl(DeclKind d) {
     switch (d) {
         case ArrVarK:
@@ -39,13 +38,13 @@ static SymKind kindFromDecl(DeclKind d) {
 }
 
 /* ------------------------------------------------------------
- * visita() - percurso unico.
- * Retorna o tipo (ExpType) quando t e' uma expressao; para os
- * demais nos o retorno e' irrelevante (devolve Integer por padrao).
+ * visita() - percurso único.
+ * Retorna o tipo (ExpType) quando t é uma expressão; para os
+ * demais nos o retorno é irrelevante (devolve Integer por padrão).
  * ------------------------------------------------------------ */
 static ExpType visita(TreeNode *t);
 
-/* percorre uma lista (no' + seus siblings) */
+/* percorre uma lista (nó + seus siblings) */
 static void visitaLista(TreeNode *t) {
     for (; t != NULL; t = t->sibling)
         visita(t);
@@ -56,28 +55,28 @@ static ExpType visita(TreeNode *t) {
 
     switch (t->nodekind) {
 
-    /* ---------------- DECLARACOES ---------------- */
+    /* ---------------- DECLARAÇÕES ---------------- */
     case DeclK:
         switch (t->kind.decl) {
             case VarK:
             case ArrVarK:
             case ParamK:
             case ArrParamK:
-                /* so' funcao pode ser void; variavel/vetor/param nao.
-                 * O parser deixa 'void x;' passar de proposito (e' regra
-                 * semantica, nao sintatica - ver relatorio da Pessoa B). */
+                /* só função pode ser void; variável/vetor/param nao.
+                 * O parser deixa 'void x;' passar de propósito (é regra
+                 * semântica, não sintática). */
                 if (t->type == Void)
-                    erroSemantico(t->attr.name, t->lineno);   /* variavel void */
+                    erroSemantico(t->attr.name, t->lineno);   /* variável void */
                 if (st_insert(t->attr.name, t->type,
                               kindFromDecl(t->kind.decl), t->lineno) < 0)
-                    erroSemantico(t->attr.name, t->lineno);   /* redeclaracao */
+                    erroSemantico(t->attr.name, t->lineno);   /* redeclaração */
                 break;
 
             case FunK:
-                /* nome da funcao no escopo atual (global) */
+                /* nome da função no escopo atual (global) */
                 if (st_insert(t->attr.name, t->type, S_FUNC, t->lineno) < 0)
                     erroSemantico(t->attr.name, t->lineno);
-                /* escopo proprio para params + corpo */
+                /* escopo próprio para params + corpo */
                 st_enterScope(t->attr.name);
                 visitaLista(t->child[0]);   /* parametros */
                 visita(t->child[1]);        /* corpo      */
@@ -90,15 +89,25 @@ static ExpType visita(TreeNode *t) {
     case StmtK:
         switch (t->kind.stmt) {
             case CompoundK:
-                visitaLista(t->child[0]);   /* local-declaracoes */
+                visitaLista(t->child[0]);   /* local-declarações */
                 visitaLista(t->child[1]);   /* statement-lista   */
                 break;
 
             case IfK:
             case WhileK:
-                visita(t->child[0]);        /* condicao */
-                visitaLista(t->child[1]);   /* corpo/entao */
-                visitaLista(t->child[2]);   /* senao (if/else) */
+                visita(t->child[0]);        /* condição: fica no escopo de fora */
+
+                /* o corpo do if/while é um bloco com escopo proprio:
+                 * variáveis declaradas aqui dentro morrem ao sair do bloco. */
+                st_enterScope("bloco");
+                visitaLista(t->child[1]);   /* corpo/então */
+                st_leaveScope();
+
+                if (t->child[2] != NULL) {  /* senão (só no if/else) */
+                    st_enterScope("bloco");
+                    visitaLista(t->child[2]);
+                    st_leaveScope();
+                }
                 break;
 
             case ReturnK:
@@ -108,10 +117,10 @@ static ExpType visita(TreeNode *t) {
             case CallK: {
                 ExpType ty = Integer; SymKind sk = S_FUNC;
                 if (!st_lookup(t->attr.name, &ty, &sk)) {
-                    erroSemantico(t->attr.name, t->lineno);  /* funcao inexistente */
+                    erroSemantico(t->attr.name, t->lineno);  /* função inexistente */
                 } else {
                     st_addLine(t->attr.name, t->lineno);
-                    /* o nome chamado precisa ser uma FUNCAO, nao variavel/vetor */
+                    /* o nome chamado precisa ser uma FUNÇÃO, não variável/vetor */
                     if (sk != S_FUNC)
                         erroSemantico(t->attr.name, t->lineno);
                 }
@@ -128,12 +137,12 @@ static ExpType visita(TreeNode *t) {
                     erroSemantico(t->attr.name, t->lineno);
 
                 visitaLista(t->child[0]);   /* argumentos */
-                return ty;                  /* tipo de retorno da funcao */
+                return ty;                  /* tipo de retorno da função */
             }
         }
         return Integer;
 
-    /* ---------------- EXPRESSOES ---------------- */
+    /* ---------------- EXPRESSÕES ---------------- */
     case ExpK:
         switch (t->kind.exp) {
 
@@ -144,12 +153,12 @@ static ExpType visita(TreeNode *t) {
             case IdK: {
                 ExpType ty; SymKind sk;
                 if (!st_lookup(t->attr.name, &ty, &sk)) {
-                    erroSemantico(t->attr.name, t->lineno);  /* nao declarada */
+                    erroSemantico(t->attr.name, t->lineno);  /* não declarada */
                     t->type = UndefinedType;
                 } else {
                     st_addLine(t->attr.name, t->lineno);
-                    /* usar o nome de uma FUNCAO como valor simples (sem '(')
-                     * e' erro. Variavel e vetor sao validos: um vetor pode
+                    /* usar o nome de uma FUNÇÃO como valor simples (sem '(')
+                     * é erro. Variável e vetor são válidos: um vetor pode
                      * ser passado como argumento por referencia (ex.: sort(x,...)). */
                     if (sk == S_FUNC) {
                         erroSemantico(t->attr.name, t->lineno);
@@ -176,11 +185,11 @@ static ExpType visita(TreeNode *t) {
             }
 
             case OpK: {
-                /* num no' OpK, attr guarda o operador (int), nao um nome.
-                 * Por isso a mensagem de erro usa um rotulo fixo.
-                 * Suprimimos "erro em cascata": se um operando ja e'
-                 * UndefinedType, o erro-raiz (ex.: var nao declarada) ja
-                 * foi reportado, entao nao reclamamos de novo aqui. */
+                /* num nó OpK, attr guarda o operador (int), não um nome.
+                 * Por isso a mensagem de erro usa um rótulo fixo.
+                 * Suprimimos "erro em cascata": se um operando ja é
+                 * UndefinedType, o erro-raiz (ex.: var não declarada) já
+                 * foi reportado, entao não declaro de novo aqui. */
                 ExpType a = visita(t->child[0]);
                 ExpType b = visita(t->child[1]);
                 if (a != UndefinedType && b != UndefinedType &&
@@ -210,7 +219,7 @@ static ExpType visita(TreeNode *t) {
 }
 
 /* ------------------------------------------------------------
- * Regra minima: deve existir main() e ser a ultima declaracao.
+ * Regra minima: deve existir main() e ser a última declaração.
  * ------------------------------------------------------------ */
 static void checarMain(TreeNode *syntaxTree) {
     TreeNode *ultima = NULL;
@@ -238,10 +247,10 @@ static void checarMain(TreeNode *syntaxTree) {
 }
 
 /* ------------------------------------------------------------
- * API publica
+ * API pública
  * ------------------------------------------------------------ */
 void analyze(TreeNode *syntaxTree) {
     st_init();                 /* escopo global + input/output */
-    visitaLista(syntaxTree);   /* passagem unica: tabela + tipos */
+    visitaLista(syntaxTree);   /* passagem única: tabela + tipos */
     checarMain(syntaxTree);    /* regra do main */
 }
