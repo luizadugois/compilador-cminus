@@ -1,0 +1,6 @@
+/* deve dar ERRO SEMANTICO: output exige 1 argumento, input exige 0 */
+void main(void)
+{ int a;
+  a = input(5);        /* input nao deveria receber argumento */
+  output(a, a);        /* output deveria receber exatamente 1 */
+}

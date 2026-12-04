@@ -1,0 +1,5 @@
+/* deve dar ERRO SEMANTICO: variavel nao pode ser 'void' (so' funcao pode) */
+void main(void)
+{ void x;
+  x = 0;
+}

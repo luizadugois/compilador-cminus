@@ -63,6 +63,11 @@ static ExpType visita(TreeNode *t) {
             case ArrVarK:
             case ParamK:
             case ArrParamK:
+                /* so' funcao pode ser void; variavel/vetor/param nao.
+                 * O parser deixa 'void x;' passar de proposito (e' regra
+                 * semantica, nao sintatica - ver relatorio da Pessoa B). */
+                if (t->type == Void)
+                    erroSemantico(t->attr.name, t->lineno);   /* variavel void */
                 if (st_insert(t->attr.name, t->type,
                               kindFromDecl(t->kind.decl), t->lineno) < 0)
                     erroSemantico(t->attr.name, t->lineno);   /* redeclaracao */
@@ -101,11 +106,27 @@ static ExpType visita(TreeNode *t) {
                 break;
 
             case CallK: {
-                ExpType ty; SymKind sk;
-                if (!st_lookup(t->attr.name, &ty, &sk))
+                ExpType ty = Integer; SymKind sk = S_FUNC;
+                if (!st_lookup(t->attr.name, &ty, &sk)) {
                     erroSemantico(t->attr.name, t->lineno);  /* funcao inexistente */
-                else
+                } else {
                     st_addLine(t->attr.name, t->lineno);
+                    /* o nome chamado precisa ser uma FUNCAO, nao variavel/vetor */
+                    if (sk != S_FUNC)
+                        erroSemantico(t->attr.name, t->lineno);
+                }
+
+                /* conta os argumentos (encadeados por sibling em child[0]) */
+                int nargs = 0;
+                for (TreeNode *a = t->child[0]; a != NULL; a = a->sibling)
+                    nargs++;
+
+                /* regras minimas das predefinidas: input() 0 args, output() 1 arg */
+                if (strcmp(t->attr.name, "input") == 0 && nargs != 0)
+                    erroSemantico(t->attr.name, t->lineno);
+                if (strcmp(t->attr.name, "output") == 0 && nargs != 1)
+                    erroSemantico(t->attr.name, t->lineno);
+
                 visitaLista(t->child[0]);   /* argumentos */
                 return ty;                  /* tipo de retorno da funcao */
             }
@@ -127,7 +148,15 @@ static ExpType visita(TreeNode *t) {
                     t->type = UndefinedType;
                 } else {
                     st_addLine(t->attr.name, t->lineno);
-                    t->type = ty;
+                    /* usar o nome de uma FUNCAO como valor simples (sem '(')
+                     * e' erro. Variavel e vetor sao validos: um vetor pode
+                     * ser passado como argumento por referencia (ex.: sort(x,...)). */
+                    if (sk == S_FUNC) {
+                        erroSemantico(t->attr.name, t->lineno);
+                        t->type = UndefinedType;
+                    } else {
+                        t->type = ty;
+                    }
                 }
                 return t->type;
             }
