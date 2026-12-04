@@ -1,0 +1,5 @@
+/* falta ';' apos 'int a'; o parser deve recuperar e seguir */
+void main(void)
+{ int a
+  a = 5;
+}

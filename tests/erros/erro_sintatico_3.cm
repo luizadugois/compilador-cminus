@@ -1,0 +1,7 @@
+/* condicao mal-formada no if: 'if (x + )' */
+void main(void)
+{ int x;
+  x = 0;
+  if (x + ) x = 1;
+  x = 2;
+}
