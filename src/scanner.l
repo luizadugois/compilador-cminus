@@ -3,7 +3,7 @@
  * ------------------------------------------------------------
  * [Pessoa A]
  * Reconhece: palavras-chave, ID, NUM, operadores, delimitadores
- * e comentarios /* ... *\/ (nao aninhados, podem ter varias linhas).
+ * e comentarios de bloco e de linha (nao aninhados, podem ter varias linhas).
  * Conta linhas com yylineno. Em erro lexico aborta no formato:
  *     ERRO LEXICO: "lexema" - LINHA: X
  *
