@@ -24,16 +24,14 @@
 
 digito    [0-9]
 letra     [a-zA-Z]
-ID        {letra}({letra}|_|{digito})*
+ID        ({letra}|_)({letra}|_|{digito})*
 NUM       {digito}+
 
 %%
 
 [ \t\r]+            ;                 /* espacos em branco: ignora       */
 \n                  ;                 /* yylineno ja incrementa sozinho  */
-
 "//"[^\n]*          ;                 /* comentario de uma linha: ignora */
-
 "/*"                { /* comentario: consome ate "*\/" */
                         int c;
                         for (;;) {
