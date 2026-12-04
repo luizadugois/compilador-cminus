@@ -1,10 +1,9 @@
 /* ============================================================
  * main.c  -  Orquestrador do compilador C-
  * ------------------------------------------------------------
- * [Pessoa A]
- * Fluxo: le arquivo -> parser (scanner embutido) -> AST
- *        -> analise semantica -> geracao de codigo
- *        -> imprime Tabela de Simbolos, AST e Codigo Intermediario.
+ * Fluxo: lê arquivo -> parser (scanner embutido) -> AST
+ *        -> análise semântica -> geração de código
+ *        -> imprime Tabela de Símbolos, AST e Código Intermediário.
  * ============================================================ */
 
 #include "globals.h"
@@ -14,7 +13,7 @@
 #include "codegen.h"
 #include "parser.tab.h"
 
-/* variaveis globais do contrato (globals.h) */
+/* variáveis globais do contrato (globals.h) */
 int Error  = FALSE;
 int lineno = 1;
 
@@ -22,8 +21,8 @@ int lineno = 1;
 extern FILE *yyin;
 TreeNode *parse(void);
 
-/* nome legivel de um token (usado pela impressao da AST).
- * Mantido aqui para ficar perto dos #defines do parser.tab.h. */
+/* nome legível de um token (usado pela impressão da AST).
+//  * Mantido aqui para ficar perto dos #defines do parser.tab.h. :) */
 const char *tokenToStr(int tok) {
     switch (tok) {
         case PLUS:  return "+";
@@ -52,19 +51,19 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    /* 1. Analise lexica + sintatica -> AST */
+    /* 1. Analise léxica + sintática -> AST */
     TreeNode *tree = parse();
     fclose(yyin);
-    if (Error) return 1;   /* erro sintatico ja foi reportado */
+    if (Error) return 1;   /* erro sintático já foi reportado */
 
-    /* 2. Analise semantica (tambem monta a tabela de simbolos) */
+    /* 2. Analise semântica (também monta a tabela de símbolos) */
     analyze(tree);
     if (Error) return 1;
 
-    /* 3. Geracao de codigo intermediario */
+    /* 3. Geração de código intermediário */
     generateCode(tree);
 
-    /* 4. Saidas exigidas pelo projeto */
+    /* 4. Saídas exigidas*/
     printf("\n");
     st_print(stdout);
 

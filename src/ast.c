@@ -1,16 +1,15 @@
 /* ============================================================
  * ast.c  -  Implementacao da AST do C-
  * ------------------------------------------------------------
- * [Pessoa B]
- * Construtores de no' (estilo createOpNode do professor) e
- * impressao da arvore em (1) texto indentado e (2) Graphviz.
+ * Construtores de nó e
+ * impressão da árvore em (1) texto indentado e (2) Graphviz (caso a gnt queira usar).
  * ============================================================ */
 
 #include "ast.h"
 
 /* linha corrente mantida pelo Flex (%option yylineno).
- * Usamos yylineno para carimbar cada no' com a linha onde foi criado,
- * o que alimenta as mensagens de erro e a tabela de simbolos. */
+ * Usamos yylineno para carimbar cada nó com a linha onde foi criado,
+ * o que alimenta as mensagens de erro e a tabela de símbolos. */
 extern int yylineno;
 
 /* ---- Construtores ---- */
@@ -18,7 +17,7 @@ extern int yylineno;
 static TreeNode *newNode(void) {
     TreeNode *t = (TreeNode *) malloc(sizeof(TreeNode));
     if (t == NULL) {
-        fprintf(stderr, "Sem memoria para no' da AST\n");
+        fprintf(stderr, "Sem memoria para no da AST\n");
         exit(1);
     }
     for (int i = 0; i < MAXCHILDREN; i++) t->child[i] = NULL;
@@ -57,7 +56,7 @@ char *copyString(const char *s) {
     return r;
 }
 
-/* ---- Impressao em texto indentado ---- */
+/* ---- Impressão em texto indentado ---- */
 
 static int indentno = 0;
 #define INDENT  (indentno += 2)
@@ -67,7 +66,7 @@ static void printSpaces(FILE *out) {
     for (int i = 0; i < indentno; i++) fputc(' ', out);
 }
 
-/* nome legivel do operador a partir do codigo do token */
+/* nome legível do operador a partir do código do token */
 static const char *opName(int op);
 
 static void printNode(TreeNode *tree, FILE *out) {
@@ -114,11 +113,11 @@ void printTree(TreeNode *tree, FILE *out) {
     UNINDENT;
 }
 
-/* ---- Impressao Graphviz (.dot) ---- */
+/* ---- Impressão Graphviz (.dot) ---- */
 
 static int dotCounter = 0;
 
-/* rotulo de um no' para o .dot */
+/* rotulo de um nó para o .dot */
 static void dotLabel(TreeNode *t, char *buf, int n) {
     if (t->nodekind == StmtK) {
         switch (t->kind.stmt) {
@@ -162,7 +161,7 @@ static int dotEmit(TreeNode *t, FILE *out) {
         if (childId >= 0)
             fprintf(out, "  n%d -> n%d;\n", myId, childId);
     }
-    /* irmaos: ligados com aresta tracejada para mostrar a lista */
+    /* irmãos: ligados com aresta tracejada para mostrar a lista */
     int sibId = dotEmit(t->sibling, out);
     if (sibId >= 0)
         fprintf(out, "  n%d -> n%d [style=dashed];\n", myId, sibId);
@@ -178,11 +177,11 @@ void printTreeDot(TreeNode *tree, FILE *out) {
     fprintf(out, "}\n");
 }
 
-/* ---- util ---- */
+/* ---- útil ---- */
 
 static const char *opName(int op) {
-    /* OBS: estes nomes dependem dos codigos definidos pelo Bison.
-     * Durante a integracao, a Pessoa B confere se batem com parser.tab.h. */
+    /* OBS: estes nomes dependem dos códigos definidos pelo Bison.
+     * Durante a integração, conferir se bate com parser.tab.h. */
     extern const char *tokenToStr(int tok);
     return tokenToStr(op);
 }

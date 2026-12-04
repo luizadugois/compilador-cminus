@@ -1,21 +1,19 @@
 /* ============================================================
  * parser.y  -  Analisador Sintatico do C-  (Bison)
  * ------------------------------------------------------------
- * [Pessoa B]
- * Implementa a gramatica BNF do Apendice A (Louden), as 29 regras,
+ * Implementa a gramática BNF (que a gnt viu no Apêndice A (Louden)), as 29 regras,
  * e constroi a AST chamando os construtores de ast.h.
  *
- * Recursos da Pessoa B implementados aqui:
- *   - 29 regras da BNF, fieis ao Apendice A (pags. 494-497)
- *   - precedencia/associatividade por recursao a esquerda (regras 22 e 24)
- *   - dangling else por precedencia (%nonassoc LOWER_THAN_ELSE / ELSE)
- *   - construcao da AST (inclusive tamanho do vetor como no' ConstK)
- *   - recuperacao de erro com o token especial 'error' + yyerrok
- *   - mensagem de erro no formato exigido, via %error-verbose
+ * Recursos implementados aqui:
+ *   - 29 regras da BNF
+ *   - precedência/associatividade por recursão a esquerda
+ *   - dangling else por precedência (%nonassoc LOWER_THAN_ELSE / ELSE)
+ *   - construção da AST (inclusive tamanho do vetor como nó ConstK)
+ *   - recuperação de erro com o token especial 'error' + yyerrok
+ *   - mensagem de erro no formato, via %error-verbose
  *
  * Compilar com:  bison -d -o src/parser.tab.c src/parser.y
- * Compativel com Bison 2.x (usa %error-verbose, %nonassoc e /* vazio *\/
- * em vez de %define parse.error verbose, %precedence e %empty do 3.x).
+ * Compatível com Bison 2.x pessoal
  * ============================================================ */
 
 %{
@@ -32,7 +30,7 @@ static TreeNode *savedTree;   /* raiz da AST, resultado do parsing */
 void yyerror(const char *msg);
 %}
 
-/* valor semantico dos tokens/nao-terminais */
+/* valor semântico dos tokens/não-terminais */
 %union {
     TreeNode *node;   /* para nao-terminais que constroem AST */
     int       val;    /* para NUM */
@@ -41,15 +39,13 @@ void yyerror(const char *msg);
 }
 
 /* Mensagem de erro detalhada: o Bison monta a lista de tokens esperados.
- * Usamos %error-verbose, compativel com Bison 2.x
- * (o equivalente 3.x seria: %define parse.error verbose). */
+ * Usamos %error-verbose, compativel com Bison 2.x*/
 %error-verbose
 
 /* ---- Tokens (os MESMOS nomes usados no scanner.l) ----
- * Os literais entre aspas dao nomes legiveis aos tokens para que a
- * mensagem de "esperado" use os simbolos reais da linguagem (";", "(", ...).
- * O scanner continua retornando apenas os NOMES (SEMI, ID, ...), entao
- * isto NAO afeta a Pessoa A. */
+ * Os literais entre aspas dao nomes legíveis aos tokens para que a
+ * mensagem de "esperado" use os símbolos reais da linguagem (";", "(", ...).
+ * O scanner continua retornando apenas os NOMES (SEMI, ID, ...) */
 %token IF     "if"
 %token ELSE   "else"
 %token INT    "int"
@@ -78,15 +74,14 @@ void yyerror(const char *msg);
 %token LBRACE "{"
 %token RBRACE "}"
 
-/* resolve o "dangling else": casa o else com o if mais proximo
- * (aninhamento mais interno). ELSE tem precedencia maior que a regra
+/* resolve o "dangling else": casa o else com o if mais próximo
+ * (aninhamento mais interno). ELSE tem precedência maior que a regra
  * do if-sem-else, marcada com %prec LOWER_THAN_ELSE.
- * Usamos %nonassoc (compativel com Bison 2.x); o equivalente 3.x
- * seria %precedence. */
+ * Usamos %nonassoc (compatível com Bison 2.x) */
 %nonassoc LOWER_THAN_ELSE
 %nonassoc ELSE
 
-/* tipos dos nao-terminais que produzem no' da AST */
+/* tipos dos não-terminais que produzem nó da AST */
 %type <node> programa declaracao_lista declaracao var_declaracao
 %type <node> fun_declaracao params param_lista param
 %type <node> composto_decl local_declaracoes statement_lista statement
@@ -99,12 +94,12 @@ void yyerror(const char *msg);
 
 %%
 
-/* 1. programa -> declaracao-lista */
+/* 1. programa -> declaração-lista */
 programa
     : declaracao_lista          { savedTree = $1; }
     ;
 
-/* 2. declaracao-lista -> declaracao-lista declaracao | declaracao */
+/* 2. declaração-lista -> declaração-lista declaração | declaração */
 declaracao_lista
     : declaracao_lista declaracao
           {   /* encadeia via sibling (lista de declaracoes) */
@@ -138,9 +133,9 @@ var_declaracao
     | tipo_especificador ID LBRACK NUM RBRACK SEMI
           {   $$ = newDeclNode(ArrVarK);
               $$->attr.name = $2;
-              $$->type = Integer;   /* vetor em C- e' sempre int (Louden, pag. 495) */
-              /* guarda o tamanho do vetor como no' ConstK em child[0] (modelo Louden),
-               * porque semantico/codegen precisam dessa informacao. */
+              $$->type = Integer;   /* vetor em C- é sempre int (Louden, pag. 495) */
+              /* guarda o tamanho do vetor como nó ConstK em child[0] (modelo Louden),
+               * porque semântico/codegen precisam dessa informação. */
               TreeNode *tam = newExpNode(ConstK);
               tam->attr.val = $4;
               tam->type = Integer;
@@ -197,7 +192,7 @@ param
 composto_decl
     : LBRACE local_declaracoes statement_lista RBRACE
           {   $$ = newStmtNode(CompoundK);
-              $$->child[0] = $2;   /* declaracoes locais */
+              $$->child[0] = $2;   /* declarações locais */
               $$->child[1] = $3;   /* comandos           */
           }
     ;
@@ -232,7 +227,7 @@ statement_lista
     ;
 
 /* 13. statement -> ...
- * Recuperacao: um comando mal-formado e' sincronizado no ';'. */
+ * Recuperação: um comando mal-formado é sincronizado no ';'. */
 statement
     : expressao_decl            { $$ = $1; }
     | composto_decl             { $$ = $1; }
@@ -249,18 +244,18 @@ expressao_decl
     ;
 
 /* 15. selecao-decl -> if ( exp ) stmt | if ( exp ) stmt else stmt
- * Recuperacao: condicao mal-formada e' sincronizada no ')'. */
+ * Recuperação: condição mal-formada é sincronizada no ')'. */
 selecao_decl
     : IF LPAREN expressao RPAREN statement   %prec LOWER_THAN_ELSE
           {   $$ = newStmtNode(IfK);
-              $$->child[0] = $3;   /* condicao */
-              $$->child[1] = $5;   /* entao    */
+              $$->child[0] = $3;   /* condição */
+              $$->child[1] = $5;   /* ent    */
           }
     | IF LPAREN expressao RPAREN statement ELSE statement
           {   $$ = newStmtNode(IfK);
-              $$->child[0] = $3;   /* condicao */
-              $$->child[1] = $5;   /* entao    */
-              $$->child[2] = $7;   /* senao    */
+              $$->child[0] = $3;   /* condição */
+              $$->child[1] = $5;   /* ent   */
+              $$->child[2] = $7;   /* senão    */
           }
     | IF LPAREN error RPAREN statement   %prec LOWER_THAN_ELSE
           {   $$ = newStmtNode(IfK);
@@ -270,11 +265,11 @@ selecao_decl
     ;
 
 /* 16. iteracao-decl -> while ( exp ) stmt
- * Recuperacao: condicao mal-formada e' sincronizada no ')'. */
+ * Recuperação: condição mal-formada é sincronizada no ')'. */
 iteracao_decl
     : WHILE LPAREN expressao RPAREN statement
           {   $$ = newStmtNode(WhileK);
-              $$->child[0] = $3;   /* condicao */
+              $$->child[0] = $3;   /* condição */
               $$->child[1] = $5;   /* corpo    */
           }
     | WHILE LPAREN error RPAREN statement
@@ -313,7 +308,7 @@ var
     | ID LBRACK expressao RBRACK
           {   $$ = newExpNode(SubscriptK);
               $$->attr.name = $1;
-              $$->child[0] = $3;   /* indice */
+              $$->child[0] = $3;   /* índice */
           }
     ;
 
@@ -412,33 +407,33 @@ arg_lista
 %%
 
 /* ------------------------------------------------------------
- * Mensagem de erro sintatico no formato exigido pelo projeto:
+ * Mensagem de erro sintático no formato:
  *   ERRO SINTATICO: token inesperado "token", esperado "token" - LINHA: X
  *
  * Com '%error-verbose' (Bison 2.x), o Bison passa em 'msg' algo como:
  *   syntax error, unexpected "id", expecting ";" or "="
- * Como demos nomes-literais aos tokens (%token SEMI ";"), o Bison ja' usa
+ * Como demos (lá ele) nomes-literais aos tokens (%token SEMI ";"), o Bison já usa
  * os simbolos reais da linguagem, envoltos em ASPAS DUPLAS. Aqui extraimos
  * o PRIMEIRO token apos "expecting ", removemos as aspas que o Bison poe e
  * reimprimimos entre aspas duplas no formato exigido.
  * ------------------------------------------------------------ */
 
 /* Copia para 'dst' o PRIMEIRO token esperado presente na mensagem do Bison.
- * Pega o texto apos "expecting " ate' o primeiro separador (" or " ou ","),
- * e, se o trecho vier entre aspas (duplas ou simples), remove-as.
+ * Pega o texto apos "expecting " até o primeiro separador (" or " ou ","),
+ * e, se o trecho vier entre aspas (duplas ou simples), remove.
  * Retorna 1 se achou algo nao-vazio. */
 static int extrairEsperado(const char *msg, char *dst, size_t n) {
     const char *exp = msg ? strstr(msg, "expecting ") : NULL;
     if (!exp) return 0;
     const char *ini = exp + strlen("expecting ");
 
-    /* fim = primeira ocorrencia de " or " ou "," (o que vier antes) */
+    /* fim = primeira ocorrência de " or " ou "," (o que vier antes) */
     const char *fimOr = strstr(ini, " or ");
     const char *fimVirg = strchr(ini, ',');
     const char *fim = NULL;
     if (fimOr && fimVirg) fim = (fimOr < fimVirg) ? fimOr : fimVirg;
     else                  fim = fimOr ? fimOr : fimVirg;
-    if (!fim) fim = ini + strlen(ini);   /* so' um token esperado */
+    if (!fim) fim = ini + strlen(ini);   /* só um token esperado */
 
     size_t len = (size_t)(fim - ini);
 
